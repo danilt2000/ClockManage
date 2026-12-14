@@ -9,6 +9,7 @@ import { mountBlock } from './views/block.js';
 import { mountLog } from './views/log.js';
 import { mountSettings } from './views/settings.js';
 import { mountMeals } from './views/meals.js';
+import { mountSport } from './views/sport.js';
 import { timeZoneDialog } from './views/dialogs.js';
 import { tr, followLang } from './i18n.js';
 
@@ -16,6 +17,7 @@ const ROUTES = [
   { id: 'today', label: tr('main_today'), icon: 'timer', title: tr('main_today'), mount: mountToday },
   { id: 'plan', label: tr('main_plan'), icon: 'list', title: tr('main_day_plan'), mount: mountPlan },
   { id: 'meals', label: tr('main_meals'), icon: 'restaurant', title: tr('main_meals'), mount: mountMeals },
+  { id: 'sport', label: tr('main_sport'), icon: 'fitness', title: tr('main_sport'), mount: mountSport },
   { id: 'block', label: tr('main_blocking'), icon: 'lock', title: tr('main_blocking'), mount: mountBlock },
   { id: 'log', label: tr('main_log'), icon: 'history', title: tr('main_log'), mount: mountLog },
   { id: 'settings', label: tr('main_settings'), icon: 'settings', title: tr('main_settings'), mount: mountSettings },
@@ -40,9 +42,10 @@ const ctx = {
 installRipples();
 installTooltips();
 
-// Meals is optional: hidden until the state says it is on.
+// Meals and Sport are optional: hidden until the state says they are on.
+const OPTIONAL = ['meals', 'sport'];
 nav.innerHTML = ROUTES.map((r) => `
-  <button class="dest" data-route="${r.id}" aria-label="${r.label}" ${r.id === 'meals' ? 'hidden' : ''}>
+  <button class="dest" data-route="${r.id}" aria-label="${r.label}" ${OPTIONAL.includes(r.id) ? 'hidden' : ''}>
     <span class="pill interactive">${icon(r.icon)}<span class="badge" hidden></span></span><span>${r.label}</span>
   </button>`).join('')
 ;
@@ -124,11 +127,14 @@ function render(s) {
   // Attention badge on "Сегодня" when the timer waits for a click.
   const badge = nav.querySelector('[data-route="today"] .badge');
   if (badge) badge.hidden = s.view.phase.kind !== 'await';
-  const meals = nav.querySelector('[data-route="meals"]');
-  if (meals.hidden === s.meta.meals) {
-    meals.hidden = !s.meta.meals;
-    if (!s.meta.meals && current === 'meals') go('settings');
-    moveIndicator(false);
+  for (const id of OPTIONAL) {
+    const on = !!s.meta[id];
+    const dest = nav.querySelector(`[data-route="${id}"]`);
+    if (dest.hidden === on) {
+      dest.hidden = !on;
+      if (!on && current === id) go('settings');
+      moveIndicator(false);
+    }
   }
   const problems = [];
   if (!s.meta.admin && s.view.lock.base) problems.push(LINUX ? tr('main_sites_are_not_blocked_the_appimage') : tr('main_clockmanage_runs_without_administrator_right'));
@@ -151,9 +157,9 @@ on('agent', (p) => snack(`${p.title}: ${p.text}`, 7000));
 (async () => {
   let start = 'today';
   try { start = new URLSearchParams(location.search).get('route') || localStorage.getItem('route') || 'today'; } catch { /* ignore */ }
-  // A screen of Meals opens only while Meals is on.
-  const first = start === 'meals' ? await call('get_state') : null;
-  go(first && !first.meta.meals ? 'today' : start);
+  // A screen of Meals or Sport opens only while it is on.
+  const first = OPTIONAL.includes(start) ? await call('get_state') : null;
+  go(first && !first.meta[start] ? 'today' : start);
   render(first || await call('get_state'));
   // A new install asks which clock the day goes by.
   const cfg = await call('get_config');

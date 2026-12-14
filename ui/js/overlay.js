@@ -18,7 +18,7 @@ let armedAt = 0;
 installRipples();
 document.title = tr('overlay_clockmanage_alarm');
 
-const ART_CLASS = { await: 'ringing', wake: 'ringing', break: 'steaming', segment: 'steaming', access: 'locking', nope: 'wagging' };
+const ART_CLASS = { await: 'ringing', wake: 'ringing', break: 'steaming', segment: 'steaming', access: 'locking', nope: 'wagging', gym: 'lifting' };
 
 function render(p) {
   current = p;
@@ -41,6 +41,11 @@ function render(p) {
   } else if (p.kind === 'segment') {
     actions.push(`<button class="btn filled xl interactive" data-act="end_segment">${icon('check')}${esc(p.action || tr('overlay_done'))}</button>`);
     actions.push(`<button class="btn text lg interactive" data-act="hide">${tr('overlay_a_bit_longer')}</button>`);
+  } else if (p.kind === 'gym') {
+    // Sport (prototype): a reminder to go; it comes again until the iPhone says you are there.
+    actions.push(`<button class="btn filled xl interactive" data-act="going">${icon('run')}${tr('sport_im_going')}</button>`);
+    actions.push(`<button class="btn text lg interactive" data-act="hide">${tr('sport_in_min', { min: 10 })}</button>`);
+    actions.push(`<button class="btn text lg interactive" data-act="skip_sport">${tr('sport_skip_today')}</button>`);
   } else if (p.kind === 'ask') {
     (p.types || []).forEach((t) => actions.push(`<button class="btn tonal lg interactive" data-act="seg" data-name="${esc(t.name)}">${esc(t.name)} · ${t.minutes} ${tr('overlay_min')}</button>`));
     actions.push(`<button class="btn text lg interactive" data-act="hide">${tr('view_break')}</button>`);
@@ -72,7 +77,7 @@ function render(p) {
   stopBoil = play(stage, { extraMs: { await: 3600, break: 1800 }[p.kind] ?? 1200, jitter: p.kind !== 'nope' });
   updateWaiting();
   armedAt = performance.now() + ARM_MS;
-  const primary = stage.querySelector('#ov-note') || stage.querySelector('[data-act="start"]') || stage.querySelector('[data-act="hide"]');
+  const primary = stage.querySelector('#ov-note') || stage.querySelector('[data-act="start"]') || stage.querySelector('[data-act="going"]') || stage.querySelector('[data-act="hide"]');
   if (primary && !passive) setTimeout(() => primary.focus({ preventScroll: true }), ARM_MS);
   if (passive) hideTimer = setTimeout(hide, p.auto_hide_ms || 5000);
 }
@@ -114,6 +119,13 @@ stage.addEventListener('click', async (e) => {
         else if (b.dataset.act === 'lay_down') await call('lay_down');
         else await call('end_segment');
       }
+    } catch (err) {
+      console.warn(err);
+    }
+    hide();
+  } else if (b.dataset.act === 'going' || b.dataset.act === 'skip_sport') {
+    try {
+      if (!current?.preview && !current?.demo) await call('sport_act', { act: b.dataset.act === 'going' ? 'going' : 'skip' });
     } catch (err) {
       console.warn(err);
     }

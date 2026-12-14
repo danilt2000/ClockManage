@@ -434,6 +434,9 @@ dialog.m3[open] .dlg > * { animation: rise-in var(--dur-spring) var(--spring-fas
 .wagging .wag-arcs.right { animation: arcs-r 1.5s var(--ease) 720ms 1; }
 @keyframes arcs-l { 0%, 6%, 28%, 50%, 70%, 100% { opacity: 0; } 14% { opacity: 1; } 58% { opacity: .6; } }
 @keyframes arcs-r { 0%, 28%, 48%, 70%, 90%, 100% { opacity: 0; } 36% { opacity: 1; } 78% { opacity: .5; } }
+/* Dumbbell lifted: up and down a few times (Sport, prototype). */
+.lifting .lift { transform-box: view-box; transform-origin: 120px 130px; animation: lift 1.1s cubic-bezier(.45, 0, .55, 1) 1.2s 3; }
+@keyframes lift { 50% { transform: translateY(-16px) rotate(-3deg); } }
 /* Alarm clock ringing: short hammer bursts synchronised with the sound. */
 .ringing .shake { transform-box: view-box; transform-origin: 120px 140px; animation: shake 1.05s linear 1.3s 3; }
 @keyframes shake {

@@ -274,10 +274,30 @@ export function trophy(size) {
     ${burst(1300)}`, { size, label: tr('art_trophy') });
 }
 
+export function dumbbell(size) {
+  return frame(`
+    ${s('M64 210 Q120 218 176 210', 0, 400, 'thin')}
+    <g class="lift">
+      ${fill('M62 86 Q60 130 62 174 L86 174 Q88 130 86 86 Z', 'fill-p', 300)}
+      ${fill('M154 86 Q152 130 154 174 L178 174 Q180 130 178 86 Z', 'fill-p', 340)}
+      ${fill('M40 104 Q38 130 40 156 L62 156 L62 104 Z', 'fill-s', 500)}
+      ${fill('M200 104 Q202 130 200 156 L178 156 L178 104 Z', 'fill-s', 540)}
+      ${s('M86 130 Q120 126 154 130', 100, 400)}
+      ${s('M62 84 Q60 130 62 176 L86 176 Q88 130 86 84 Z', 200, 600)}
+      ${s('M154 84 Q152 130 154 176 L178 176 Q180 130 178 84 Z', 260, 600)}
+      ${s('M62 102 L40 102 Q38 130 40 158 L62 158', 560, 450)}
+      ${s('M178 102 L200 102 Q202 130 200 158 L178 158', 600, 450)}
+      ${s('M40 130 L26 130', 880, 150)}${s('M200 130 L214 130', 900, 150)}
+    </g>
+    <g class="effort">${s('M84 58 Q120 42 156 58', 1050, 300, 'thin')}${s('M100 36 Q120 28 140 36', 1150, 250, 'thin')}</g>
+  `, { size, label: tr('art_dumbbell') });
+}
+
 const DOODLES = {
   nope: [fingerWag], await: [alarmClock], break: [teaCup, stretch, waterGlass], block: [checkStamp, trophy],
   day: [finishFlag, trophy], access: [padlock], lock: [padlock], empty: [emptyBook], idle: [notebook], rest: [hammock], lunch: [bowl],
   segment: [bowl, stretch, teaCup], prep: [hammock, teaCup], wake: [alarmClock], ask: [teaCup, notebook],
+  gym: [dumbbell], workout: [trophy],
 };
 
 /** Hand-drawn scene for a moment; moments with several scenes pick one at random. */

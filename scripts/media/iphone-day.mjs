@@ -2,7 +2,7 @@
 // src-tauri/src/iphone.rs): Math done, Spanish in its second part, then lunch and Thesis.
 const MIN = 60000;
 
-export function demoState(lang = 'en', now = Date.now(), { meals = true, diet = '' } = {}) {
+export function demoState(lang = 'en', now = Date.now(), { meals = true, diet = '', sport = null } = {}) {
   const L = (ru, en) => (lang === 'ru' ? ru : en);
   const from = now - 12 * MIN - 25000;
   const blocks = [
@@ -20,6 +20,22 @@ export function demoState(lang = 'en', now = Date.now(), { meals = true, diet = 
   return {
     link: { up: 'cmdemoup', down: 'cmdemodown', key: '' }, vapid: '', pc: 'Home PC', subscribed: true, lang, tab: 'today',
     diet: { text: diet, at: 1 },
-    day: { day, meals, pc: 'Home PC', theme: null, at: now - 40000, offset: 0 },
+    day: { day, meals, sport: sport && demoSport(lang, now, sport), pc: 'Home PC', theme: null, at: now - 40000, offset: 0 },
+  };
+}
+
+/** Today's workout as the Sport prototype (issue #33) would send it: `state` is planned, soon,
+ *  going, late, gym, done, skipped or rest; Monday is done, today is Wednesday. */
+export function demoSport(lang, now, state = 'gym') {
+  const L = (ru, en) => (lang === 'ru' ? ru : en);
+  const at = { gym: { since: now - 47 * MIN }, going: { since: now - 6 * MIN }, soon: { starts: now + 24 * MIN }, late: { starts: now - 12 * MIN },
+    done: { since: now - 107 * MIN, until: now - 24 * MIN } }[state] || {};
+  const week = ['done', null, 'planned', null, 'planned', null, null];
+  if (state !== 'rest') week[2] = { done: 'done', skipped: 'skipped' }[state] || 'today';
+  return {
+    state, ...at, version: state, place: L('Спортзал', 'Gym'), time: '18:30', remind: '18:00', minutes: 90, lead_min: 30, repeat_min: 10, goal: 3,
+    done_week: state === 'done' ? 2 : 1, streak_weeks: 5, week, today: state === 'rest' ? 1 : 2, note: state === 'skipped' ? L('Простыл', 'Caught a cold') : '',
+    next: now + 86400000, code: 'Q7KM-4XPT-9DRA-2LWE-H6NS', shortcut: 'https://www.icloud.com/shortcuts/',
+    signals: { arrive: state === 'gym' ? at.since : now - 2 * 86400000, leave: now - 2 * 86400000 + 36 * MIN, nfc: now - 9 * 86400000 + 29 * MIN },
   };
 }

@@ -550,3 +550,44 @@ details.more summary::after { content: ""; width: 8px; height: 8px; margin-left:
 details.more[open] summary::after { transform: rotate(-135deg) translateY(-3px); }
 details.more[open] summary { margin-bottom: 8px; }
 .nav .dest[hidden] { display: none; }
+
+/* ---- Sport (a prototype for issue #33, mock backend only) ---- */
+.sport .hero { min-height: 500px; }
+.dial > svg#sport-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.sport-hero { --hero-bg: var(--md-sys-color-surface-container); }
+.sport-hero[data-kind="segment"] { --hero-bg: var(--md-sys-color-tertiary-container); --hero-fg: var(--md-sys-color-on-tertiary-container); }
+.sport-hero[data-kind="late"] { --hero-bg: var(--md-sys-color-error-container); --hero-fg: var(--md-sys-color-on-error-container); background: var(--hero-bg); color: var(--hero-fg); border-radius: 48px; }
+.sport-hero[data-kind="late"] .big { color: var(--md-sys-color-error); }
+.sport-hero[data-kind="segment"] .controls .btn, .sport-hero[data-kind="late"] .controls .btn { color: var(--hero-fg); }
+.sport-hero[data-kind="segment"] .controls .btn.filled, .sport-hero[data-kind="late"] .controls .btn.filled { background: var(--hero-fg); color: var(--hero-bg); }
+.sport-hero[data-kind="segment"] .controls .btn.tonal, .sport-hero[data-kind="late"] .controls .btn.tonal { background: color-mix(in srgb, var(--hero-fg) 14%, transparent); }
+.sport-hero[data-kind="await"] .dial .wave { stroke: currentColor; }
+.sport-hero[data-kind="await"] .dial .track { stroke: color-mix(in srgb, currentColor 16%, transparent); }
+.sport-hero .lockline .icon { color: var(--md-sys-color-primary); }
+.sport-hero[data-kind]:not([data-kind="idle"]) .lockline .icon { color: inherit; }
+.dial .big.long { font-size: 60px; line-height: 64px; }
+.sport-week { display: flex; flex-direction: column; gap: 16px; }
+.sport-week .row1 { display: flex; align-items: center; gap: 8px; }
+.sport-week .row1 h2 { font: 400 22px/28px var(--font-display); flex: 1; }
+.streak { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 8px; border-radius: var(--shape-s); background: var(--tint-soft); font: 600 13px/20px var(--font); }
+.streak .icon { width: 18px; height: 18px; color: var(--md-sys-color-tertiary); }
+.sport-week .goal { display: flex; flex-direction: column; gap: 8px; font: 600 14px/20px var(--font); color: var(--md-sys-color-on-surface-variant); }
+.sport-day { cursor: default; }
+.sport-day .kn { min-height: 16px; }
+.sport-day[data-st="done"] { background: var(--tint-strong); color: var(--md-sys-color-on-surface); box-shadow: none; }
+.sport-day[data-st="done"] .icon { color: var(--md-sys-color-primary); }
+.sport-day[data-st="today"], .sport-day[data-st="planned"] { background: var(--tint-soft); box-shadow: none; }
+.sport-day[data-st="today"] .icon { color: var(--md-sys-color-primary); }
+.sport-day[data-st="skipped"] { background: color-mix(in srgb, var(--md-sys-color-error-container) 55%, transparent); color: var(--md-sys-color-on-error-container); box-shadow: none; }
+.sport-day[data-st="none"] .icon { display: none; }
+.sport-list { padding: 4px 0; }
+.sport-list .list-h { font: 400 22px/28px var(--font-display); padding: 16px 20px 4px; }
+.sport-pick { cursor: pointer; }
+.sport-pick[aria-pressed="true"] { background: var(--tint-strong); color: var(--md-sys-color-on-surface); box-shadow: none; }
+.sport-pick[aria-pressed="true"] .icon { color: var(--md-sys-color-primary); }
+.sport-pick[aria-pressed="false"] .icon { opacity: .45; }
+.sport-setup { align-items: flex-start; gap: 24px; }
+.sport-setup .qr svg { width: 168px; height: 168px; }
+.steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; font: 400 14px/20px var(--font); }
+.steps li::marker { font-weight: 600; color: var(--md-sys-color-primary); }
+.steps b { font-weight: 600; }
