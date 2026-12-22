@@ -41,11 +41,9 @@ const ICON = {
   refresh: 'M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
   fitness: 'M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29z',
   run: 'M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-3.6 13.9l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1l-5.2 2.2v4.7h2v-3.4l1.8-.7-1.6 8.1-4.9-1-.4 2 7 1.4z',
-  nfc: 'M20 2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 18H4V4h16v16zM18 6h-5c-1.1 0-2 .9-2 2v2.28c-.6.35-1 .98-1 1.72 0 1.1.9 2 2 2s2-.9 2-2c0-.74-.4-1.38-1-1.72V8h3v8H8V8h2V6H6v12h12V6z',
   fire: 'M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67zM11.71 19c-1.78 0-3.22-1.4-3.22-3.14 0-1.62 1.05-2.76 2.81-3.12 1.77-.36 3.6-1.21 4.62-2.58.39 1.29.59 2.65.59 4.04 0 2.65-2.15 4.8-4.8 4.8z',
   close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
   add: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z',
-  copy: 'M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z',
 };
 const icon = (name, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true"><path d="${ICON[name]}"/></svg>`;
 
@@ -678,18 +676,21 @@ function whenAt(ts) {
   return d.toDateString() === new Date(pcNow()).toDateString() ? clockAt(ts) : `${d.toLocaleDateString(LOCALE, { weekday: 'short' })} ${clockAt(ts)}`;
 }
 
-/** The card's look and words for the state of today's workout. */
+/** The card's look and words for the state of today's workout. Past its start, "time to go"
+ *  turns late by itself: at that moment the PC is often asleep and sends nothing new. */
 function sportHero(sp, now) {
   const place = esc(sp.place);
-  switch (sp.state) {
-    case 'soon': return { cls: 'await', ring: 1 - (sp.starts - now) / (sp.lead_min * MIN), label: tr('sport_starts_in'), time: mmss(sp.starts - now), title: tr('sport_time_to_go'), sub: tr('sport_place_at_reminders_repeat', { place, time: sp.time, min: sp.repeat_min }), acts: [['going', 'run', tr('sport_im_going'), ''], ['skip', '', tr('sport_skip_today'), 'text']] };
-    case 'going': return { cls: '', label: tr('sport_on_the_way'), time: mmss(now - sp.since), title: tr('sport_on_the_way_to', { place }), sub: tr('sport_reminders_wait_while_you_go'), acts: [['here', 'pin', tr('sport_im_there'), 'tonal'], ['skip', '', tr('sport_skip_today'), 'text']] };
-    case 'late': return { cls: 'late', label: tr('sport_late_by'), time: `+${mmss(now - sp.starts)}`, title: tr('sport_place_was_at', { place, time: sp.time }), sub: tr('sport_no_arrival_yet_still_going'), acts: [['going', 'run', tr('sport_on_my_way'), ''], ['skip', '', tr('sport_skip_today'), 'text']] };
-    case 'gym': return { cls: 'rest', ring: (now - sp.since) / (sp.minutes * MIN), label: tr('sport_at_the_gym'), time: mmss(now - sp.since), title: tr('sport_at_place_since', { place, time: clockAt(sp.since) }), sub: tr('sport_the_iphone_said_you_arrived'), acts: [['done', 'check', tr('sport_im_done'), 'tonal']] };
-    case 'done': return { cls: 'done', label: tr('sport_done'), time: '✓', title: tr('sport_workout_done', { time: dur(sp.until - sp.since) }), sub: tr('sport_from_to_of_this_week', { from: clockAt(sp.since), to: clockAt(sp.until), done: sp.done_week, goal: sp.goal }), acts: [] };
-    case 'skipped': return { cls: '', label: tr('sport_skipped'), time: '–', title: tr('sport_skipped_today'), sub: sp.note ? tr('sport_reason', { note: esc(sp.note) }) : '', acts: [['undo', '', tr('sport_undo'), 'text']] };
-    case 'planned': return { cls: '', label: tr('main_today'), time: sp.time, title: tr('sport_place_today_at', { place, time: sp.time }), sub: tr('sport_a_reminder_comes_at', { time: sp.remind }), acts: [['skip', '', tr('sport_skip_today'), 'text']] };
-    default: return { cls: '', label: tr('sport_rest_day'), time: '–', title: tr('sport_rest_day'), sub: sp.next ? tr('sport_next_workout', { day: new Date(sp.next).toLocaleDateString(LOCALE, { weekday: 'long' }), time: sp.time }) : '', acts: [] };
+  const state = sp.state === 'soon' && now >= sp.starts ? 'late' : sp.state;
+  const h = (o) => ({ state, ...o });
+  switch (state) {
+    case 'soon': return h({ cls: 'await', ring: 1 - (sp.starts - now) / (sp.lead_min * MIN), label: tr('sport_starts_in'), time: mmss(sp.starts - now), title: tr('sport_time_to_go'), sub: tr('sport_place_at_a_reminder_comes_every', { place, time: sp.time, min: sp.repeat_min }), acts: [['going', 'run', tr('sport_im_going'), ''], ['skip', '', tr('sport_skip_today'), 'text']] });
+    case 'going': return h({ cls: '', label: tr('sport_on_the_way'), time: mmss(now - sp.since), title: tr('sport_on_the_way_place', { place }), sub: tr('sport_reminders_wait_for_30_minutes'), acts: [['here', 'pin', tr('sport_im_there'), 'tonal'], ['skip', '', tr('sport_skip_today'), 'text']] });
+    case 'late': return h({ cls: 'late', label: tr('sport_late_by'), time: `+${mmss(now - sp.starts)}`, title: tr('sport_place_started_at', { place, time: sp.time }), sub: tr('sport_no_arrival_yet_still_going'), acts: [['going', 'run', tr('sport_on_my_way'), ''], ['skip', '', tr('sport_skip_today'), 'text']] });
+    case 'gym': return h({ cls: 'rest', ring: (now - sp.since) / (sp.minutes * MIN), label: tr('sport_at_the_gym'), time: mmss(now - sp.since), title: tr('sport_place_since', { place, time: clockAt(sp.since) }), sub: sp.via === 'hand' ? tr('sport_you_checked_in_by_hand') : tr('sport_the_iphone_said_you_arrived'), acts: [['done', 'check', tr('sport_im_done'), 'tonal']] });
+    case 'done': return h({ cls: 'done', label: tr('sport_done'), time: '✓', title: tr('sport_workout_done', { time: dur(sp.until - sp.since) }), sub: tr('sport_from_to_of_this_week', { from: clockAt(sp.since), to: clockAt(sp.until), done: sp.done_week, goal: sp.goal }), acts: [] });
+    case 'skipped': return h({ cls: '', label: tr('sport_skipped'), time: '–', title: tr('sport_skipped_today'), sub: sp.note ? tr('sport_reason', { note: esc(sp.note) }) : '', acts: [['undo', '', tr('sport_undo'), 'text']] });
+    case 'planned': return h({ cls: '', label: tr('main_today'), time: sp.time, title: tr('sport_place_today_at', { place, time: sp.time }), sub: tr('sport_a_reminder_comes_at', { time: sp.remind }), acts: [['skip', '', tr('sport_skip_today'), 'text']] });
+    default: return h({ cls: '', label: tr('sport_rest_day'), time: '–', title: tr('sport_rest_day'), sub: sp.next ? tr('sport_next_workout', { day: new Date(sp.next).toLocaleDateString(LOCALE, { weekday: 'long' }), time: sp.time }) : '', acts: [] });
   }
 }
 
@@ -699,16 +700,17 @@ function renderSport(s) {
   if (!page || !sp) return;
   const now = pcNow();
   const h = sportHero(sp, now);
-  const key = `${sp.state}|${sp.version || ''}|${lang}`;
+  const key = `${h.state}|${h.cls}|${sp.version || ''}|${lang}`;
   if (shell.sportKey !== key) {
     shell.sportKey = key;
     const names = [...Array(7)].map((_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(LOCALE, { weekday: 'short' }));
     const week = sp.week.map((d, i) => `<div class="wd ${d || ''}${i === sp.today ? ' now' : ''}"><span>${esc(names[i])}</span>${SPORT_MARK[d] ? icon(SPORT_MARK[d]) : '<i></i>'}</div>`).join('');
     const last = (ts) => (ts ? tr('sport_last_signal', { what: whenAt(ts) }) : tr('sport_no_signal_yet'));
+    // One shortcut per event: Shortcuts doesn't tell a shortcut which trigger started it.
     const signals = [
       ['pin', tr('pwa_sport_arrive_at', { place: esc(sp.place) }), sp.signals.arrive],
       ['pin', tr('pwa_sport_leave', { place: esc(sp.place) }), sp.signals.leave],
-      ['nfc', tr('sport_nfc_tag'), sp.signals.nfc],
+      ['run', tr('pwa_sport_on_my_way_the_sticker'), sp.signals.going],
     ].map(([ic, t, ts]) => `<div class="setting"><span class="badge">${icon(ic)}</span><div class="grow"><div class="t">${t}</div><div class="muted">${esc(last(ts))}</div></div>${ts ? `<span class="mark ok">${icon('check')}</span>` : ''}</div>`).join('');
     page.innerHTML = `<h1>${tr('main_sport')}</h1>
       <div class="hero compact ${h.cls}" id="sport-hero"><div class="dial" id="sdial"><canvas></canvas><div class="face"><div class="state"></div><div class="time"></div></div></div>
@@ -716,24 +718,18 @@ function renderSport(s) {
         ${h.acts.length ? `<div class="row center">${h.acts.map(([act, ic, label, cls]) => `<button class="btn ${cls}" data-sport="${act}">${ic ? icon(ic) : ''}${label}</button>`).join('')}</div>` : ''}</div>
       <h2>${tr('sport_this_week')}</h2>
       <div class="card"><div class="wk">${week}</div>
-        <div class="week-foot"><span>${tr('sport_of_workouts', { done: sp.done_week, goal: sp.goal })}</span><span class="streak">${icon('fire')}${tr('sport_weeks_in_a_row', { n: sp.streak_weeks })}</span></div></div>
+        <div class="week-foot"><span>${tr('sport_workouts_of', { done: sp.done_week, goal: sp.goal })}</span><span class="streak">${icon('fire')}${tr('sport_weeks_in_a_row', { n: sp.streak_weeks })}</span></div></div>
       <h2>${tr('sport_iphone_arrival_and_departure')}</h2>
       <div class="card">${signals}</div>
-      <div class="row"><button class="btn tonal" id="sport-key">${icon('copy')}${tr('pwa_sport_copy_the_setup_code')}</button><a class="btn" href="${esc(sp.shortcut || '#')}">${icon('add')}${tr('pwa_sport_add_the_shortcut')}</a></div>
-      <p class="muted hint">${tr('sport_ios_27_steps', { place: esc(sp.place) })} ${tr('sport_ios_26_steps', { place: esc(sp.place) })} ${tr('sport_run_it_once_by_hand')}</p>`;
+      <div class="row"><a class="btn" href="${esc(sp.shortcuts?.arrive || '#')}">${icon('add')}${tr('pwa_sport_add_arrive')}</a><a class="btn tonal" href="${esc(sp.shortcuts?.leave || '#')}">${icon('add')}${tr('pwa_sport_add_leave')}</a></div>
+      <p class="muted hint">${tr('pwa_sport_the_setup_code_is_on_the_pc')} ${tr('sport_ios_27_in_each_shortcut', { place: esc(sp.place) })} ${tr('sport_ios_17_26_automation_arrive', { place: esc(sp.place) })} ${tr('sport_run_each_one_once_by_hand')}</p>`;
     shell.sportDial = new Dial(page.querySelector('#sdial'));
     page.querySelectorAll('[data-sport]').forEach((b) => { b.onclick = async () => {
       try {
         await post(s.link.up, await seal(unb64(s.link.key), { t: 'sport', act: b.dataset.sport, at: Date.now() }));
-        toast(tr('pwa_sent_to_the_pc_it_applies'));
+        toast(tr('pwa_sport_sent_to_the_pc'));
       } catch (e) { toast(tr('pwa_couldnt_send', { error: e.message })); }
     }; });
-    page.querySelector('#sport-key').onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(sp.code || '');
-        toast(tr('pwa_sport_the_code_is_copied'));
-      } catch (e) { toast(tr('pwa_couldnt_send', { error: e.message })); }
-    };
   }
   const hero = page.querySelector('#sport-hero');
   const css = getComputedStyle(hero);
@@ -743,7 +739,7 @@ function renderSport(s) {
   const time = page.querySelector('#sdial .time');
   time.textContent = h.time;
   time.style.fontSize = `${(shell.sportDial.el.clientWidth || 220) * (h.time.length > 6 ? 0.17 : 0.22)}px`;
-  time.classList.toggle('over', sp.state === 'late');
+  time.classList.toggle('over', h.state === 'late');
 }
 
 // ---- Settings ----

@@ -149,6 +149,7 @@ function render(s) {
 on('state', render);
 on('config', () => screen?.config?.());
 on('meals', () => screen?.meals?.());
+on('sport', () => screen?.sport?.());
 on('iphone', () => screen?.iphone?.());
 on('navigate', (id) => go(id));
 // Changes made by the agent through MCP, so it is clear they were not mine.

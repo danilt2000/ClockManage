@@ -44,7 +44,7 @@ const cfg = {
   // pictures) look as before.
   sport: {
     enabled: q.has('sport') && q.get('sport') !== '0', place: L('Спортзал', 'Gym'), days: [true, false, true, false, true, false, false], time_min: 1110, minutes: 90, goal: 3,
-    lead_min: 30, repeat_min: 10, pc_alarm: true, evening: q.get('evening') === '1', evening_until_min: 1380, signals: { nfc: true, wifi: false, app: false },
+    lead_min: 30, repeat_min: 10, pc_alarm: true, evening: q.get('evening') === '1', evening_until_min: 1380,
   },
   // ?paired=0 previews it without an iPhone.
   iphone: { pwa_url: 'https://nikgob.github.io/ClockManage/', vapid_key: '', link: q.get('paired') === '0' ? null : { key: '', up: '', down: '' }, subscription: null, relay_seen: 0 },
@@ -76,10 +76,15 @@ let iphonePairing = null;
 const MOCK_QR = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><rect width="29" height="29" fill="#fff"/>${Array.from({ length: 841 }, (_, i) => ((i * 7919) % 13 < 6 ? `<rect x="${i % 29}" y="${Math.floor(i / 29)}" width="1" height="1"/>` : '')).join('')}</svg>`;
 let phonePin = null;
 // Today's workout (Wednesday: Monday is done, Friday is ahead). Times are relative to the page
-// load, so a capture with a fixed clock gets them right: the gym at 18:30, arrived at 18:42.
+// load; for soon and late the workout's time moves with it, so the card and the countdown agree.
 let sport = ['planned', 'soon', 'going', 'late', 'gym', 'done', 'skipped', 'rest'].includes(q.get('sport')) ? q.get('sport') : 'gym';
+const appMin = (ts) => ((Math.floor(ts / MIN) + cfg.tz_offset_min) % 1440 + 1440) % 1440;
+if (sport === 'soon') cfg.sport.time_min = appMin(t0 + 24 * MIN);
+if (sport === 'late') cfg.sport.time_min = appMin(t0 - 12 * MIN);
 let sportAt = null;
 let sportSignal = null;
+// The made-up reason of ?sport=skipped; a skip from a button takes the one given (or none).
+let sportNote = L('Простыл', 'Caught a cold');
 const sportLogged = [];
 const iso = (s) => Date.parse(s);
 function sportState() {
@@ -87,18 +92,17 @@ function sportState() {
     done: { since: t0 - 107 * MIN, until: t0 - 24 * MIN } }[sport] || {});
   const week = ['done', null, 'planned', null, 'planned', null, null];
   if (sport !== 'rest') week[2] = { done: 'done', skipped: 'skipped' }[sport] || 'today';
-  const note = L('Простыл', 'Caught a cold');
-  const now = sport === 'done' ? [{ date: '2026-09-30', from: t.since, to: t.until, via: 'geofence' }] : sport === 'skipped' ? [{ date: '2026-09-30', skipped: true, note }] : [];
-  const last = sportSignal || (sport === 'gym' ? { kind: 'arrive', at: t.since, via: 'geofence' } : sport === 'done' ? { kind: 'leave', at: t.until, via: 'geofence' }
-    : { kind: 'leave', at: iso('2026-09-28T20:05:00+03:00'), via: 'geofence' });
+  const now = sport === 'done' ? [{ date: '2026-09-30', from: t.since, to: t.until, via: 'iphone' }] : sport === 'skipped' ? [{ date: '2026-09-30', skipped: true, note: sportNote }] : [];
+  const last = sportSignal || (sport === 'gym' ? { kind: 'arrive', at: t.since, via: 'iphone' } : sport === 'done' ? { kind: 'leave', at: t.until, via: 'iphone' }
+    : { kind: 'leave', at: iso('2026-09-28T20:05:00+03:00'), via: 'iphone' });
   return {
-    state: sport, ...t, note: sport === 'skipped' ? note : '', next: 2, today: sport === 'rest' ? 1 : 2, week,
+    state: sport, ...t, note: sport === 'skipped' ? sportNote : '', next: 2, today: sport === 'rest' ? 1 : 2, week,
     done_week: 1 + (sport === 'done' ? 1 : 0) + sportLogged.length, streak_weeks: 5, paired: !!cfg.iphone.link, last_signal: last, setup: { qr: MOCK_QR, code: 'Q7KM-4XPT-9DRA-2LWE-H6NS' },
     visits: [...now, ...sportLogged,
-      { date: '2026-09-28', from: iso('2026-09-28T18:40:00+03:00'), to: iso('2026-09-28T20:05:00+03:00'), via: 'geofence' },
-      { date: '2026-09-25', from: iso('2026-09-25T07:10:00+03:00'), to: iso('2026-09-25T07:52:00+03:00'), via: 'hand' },
-      { date: '2026-09-23', skipped: true, note },
-      { date: '2026-09-21', from: iso('2026-09-21T18:35:00+03:00'), to: iso('2026-09-21T19:58:00+03:00'), via: 'nfc' }],
+      { date: '2026-09-28', from: iso('2026-09-28T18:40:00+03:00'), to: iso('2026-09-28T20:05:00+03:00'), via: 'iphone' },
+      { date: '2026-09-25', name: L('Пробежка', 'Run'), from: iso('2026-09-25T07:10:00+03:00'), to: iso('2026-09-25T07:52:00+03:00'), via: 'hand' },
+      { date: '2026-09-23', skipped: true, note: L('Простыл', 'Caught a cold') },
+      { date: '2026-09-21', from: iso('2026-09-21T18:35:00+03:00'), to: iso('2026-09-21T19:58:00+03:00'), via: 'iphone' }],
   };
 }
 let segAccess = false;
@@ -281,12 +285,21 @@ export async function invoke(cmd, args) {
       if (args.act === 'going') { sport = 'going'; sportAt = { since: now }; }
       else if (args.act === 'here') { sport = 'gym'; sportAt = { since: now }; sportSignal = { kind: 'arrive', at: now, via: 'hand' }; }
       else if (args.act === 'done') { sportAt = { since: sportState().since ?? now - 60 * MIN, until: now }; sport = 'done'; }
-      else if (args.act === 'skip') { sport = 'skipped'; sportAt = {}; }
+      else if (args.act === 'skip') { sport = 'skipped'; sportAt = {}; sportNote = args.note || ''; }
       else { sport = 'planned'; sportAt = {}; }
       return null;
     }
-    case 'sport_test': sportSignal = { kind: 'arrive', at: Date.now(), via: 'geofence' }; return { at: sportSignal.at };
-    case 'sport_log': sportLogged.unshift({ date: '2026-09-30', from: Date.now() - args.minutes * MIN, to: Date.now(), via: 'hand' }); return null;
+    case 'sport_test': sportSignal = { kind: 'test', at: Date.now(), via: 'iphone' }; return { at: sportSignal.at };
+    case 'sport_log': sportLogged.unshift({ date: '2026-09-30', name: args.name, from: Date.now() - args.minutes * MIN, to: Date.now(), via: 'hand' }); return null;
+    // A signal from the iPhone, as the PC would get it from a shortcut: the screen follows by itself.
+    case 'sport_signal': {
+      const now = Date.now();
+      if (args.kind === 'arrive') { sport = 'gym'; sportAt = { since: now }; }
+      else { sportAt = { since: sportState().since ?? now - 60 * MIN, until: now }; sport = 'done'; }
+      sportSignal = { kind: args.kind, at: now, via: 'iphone' };
+      (listeners.sport || []).forEach((cb) => cb());
+      return null;
+    }
     case 'phone_pin': phonePin = '482913'; return { pin: phonePin, until: Date.now() + 2 * MIN };
     case 'captcha_new': return { id: 1, problems: ['47 × 8', '512 + 389', '742 − 118 × 4'], wait_ms: 15000 };
     case 'day_stats': return {
@@ -319,7 +332,7 @@ export function overlayDemo(kind) {
     prep: { kind: 'prep', passive: false, title: L('Пора ложиться', 'Time to lie down'), text: L('Подготовка окончена. Сон и будильник пойдут от «Лёг».', 'Time’s up for getting ready. The nap and the alarm start from “In bed”.'), action: L('Лёг', 'In bed') },
     ask: { kind: 'ask', passive: false, title: L('Что сейчас?', 'What now?'), text: L('Блок закрыт 10 минут назад. Запусти таймер того, чем занят:', 'A block closed 10 minutes ago. Start a timer for what you’re doing:'), types: [{ name: L('Обед', 'Lunch'), minutes: 45 }, { name: L('Сон', 'Nap'), minutes: 20 }, { name: L('Прогулка', 'Walk'), minutes: 15 }] },
     nope: { kind: 'nope', passive: true, auto_hide_ms: 600000, title: L('Не-не-не', 'Nope'), text: L('Telegram — после учёбы', 'Telegram — after studying') },
-    gym: { kind: 'gym', passive: false, title: L('Пора в зал', 'Time for the gym'), text: L('Спортзал в 18:30 — выходить через 10 минут. Сумка собрана?', 'Gym at 18:30: leave in 10 minutes. Bag packed?') },
+    gym: { kind: 'gym', passive: false, repeat_min: 10, title: L('Пора в зал', 'Time for the gym'), text: L('Спортзал в 18:30 — выходить через 10 минут. Сумка собрана?', 'Gym at 18:30: leave in 10 minutes. Bag packed?') },
     gym_nope: { kind: 'nope', passive: true, auto_hide_ms: 600000, title: L('Не-не-не', 'Nope'), text: L('YouTube — после зала', 'YouTube — after the gym') },
   }[kind];
   return { ...d, demo: true };

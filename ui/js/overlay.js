@@ -44,7 +44,7 @@ function render(p) {
   } else if (p.kind === 'gym') {
     // Sport (prototype): a reminder to go; it comes again until the iPhone says you are there.
     actions.push(`<button class="btn filled xl interactive" data-act="going">${icon('run')}${tr('sport_im_going')}</button>`);
-    actions.push(`<button class="btn text lg interactive" data-act="hide">${tr('sport_in_min', { min: 10 })}</button>`);
+    actions.push(`<button class="btn text lg interactive" data-act="hide">${tr('sport_in_min', { min: p.repeat_min })}</button>`);
     actions.push(`<button class="btn text lg interactive" data-act="skip_sport">${tr('sport_skip_today')}</button>`);
   } else if (p.kind === 'ask') {
     (p.types || []).forEach((t) => actions.push(`<button class="btn tonal lg interactive" data-act="seg" data-name="${esc(t.name)}">${esc(t.name)} · ${t.minutes} ${tr('overlay_min')}</button>`));

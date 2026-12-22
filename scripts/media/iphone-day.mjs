@@ -25,17 +25,28 @@ export function demoState(lang = 'en', now = Date.now(), { meals = true, diet = 
 }
 
 /** Today's workout as the Sport prototype (issue #33) would send it: `state` is planned, soon,
- *  going, late, gym, done, skipped or rest; Monday is done, today is Wednesday. */
+ *  going, late, gym, done, skipped or rest. The gym is on Mon, Wed and Fri; today is the real
+ *  weekday of `now`, the days before it are done. */
 export function demoSport(lang, now, state = 'gym') {
   const L = (ru, en) => (lang === 'ru' ? ru : en);
+  const DAY = 86400000;
+  const hhmm = (ts) => { const d = new Date(ts); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const at = { gym: { since: now - 47 * MIN }, going: { since: now - 6 * MIN }, soon: { starts: now + 24 * MIN }, late: { starts: now - 12 * MIN },
     done: { since: now - 107 * MIN, until: now - 24 * MIN } }[state] || {};
-  const week = ['done', null, 'planned', null, 'planned', null, null];
-  if (state !== 'rest') week[2] = { done: 'done', skipped: 'skipped' }[state] || 'today';
+  const plan = [0, 2, 4];
+  const dow = (new Date(now).getDay() + 6) % 7;
+  const week = [...Array(7)].map((_, i) => (!plan.includes(i) ? null : i < dow ? 'done' : i > dow ? 'planned' : null));
+  if (state !== 'rest') week[dow] = { done: 'done', skipped: 'skipped' }[state] || 'today';
+  // soon and late put the start where the countdown says; the rest keep 18:30.
+  const start = at.starts ?? new Date(now).setHours(18, 30, 0, 0);
+  const nextDay = [...Array(7)].map((_, k) => k + 1).find((k) => plan.includes((dow + k) % 7));
+  const lastDay = [...Array(7)].map((_, k) => k + 1).find((k) => plan.includes((dow - k + 7) % 7));
+  const lastLeave = new Date(now - lastDay * DAY).setHours(20, 5, 0, 0);
   return {
-    state, ...at, version: state, place: L('Спортзал', 'Gym'), time: '18:30', remind: '18:00', minutes: 90, lead_min: 30, repeat_min: 10, goal: 3,
-    done_week: state === 'done' ? 2 : 1, streak_weeks: 5, week, today: state === 'rest' ? 1 : 2, note: state === 'skipped' ? L('Простыл', 'Caught a cold') : '',
-    next: now + 86400000, code: 'Q7KM-4XPT-9DRA-2LWE-H6NS', shortcut: 'https://www.icloud.com/shortcuts/',
-    signals: { arrive: state === 'gym' ? at.since : now - 2 * 86400000, leave: now - 2 * 86400000 + 36 * MIN, nfc: now - 9 * 86400000 + 29 * MIN },
+    state, ...at, version: state, place: L('Спортзал', 'Gym'), time: hhmm(start), remind: hhmm(start - 30 * MIN), minutes: 90, lead_min: 30, repeat_min: 10, goal: 3,
+    done_week: week.filter((d) => d === 'done').length, streak_weeks: 5, week, today: dow, via: 'iphone', note: state === 'skipped' ? L('Простыл', 'Caught a cold') : '',
+    next: now + nextDay * DAY, shortcuts: { arrive: 'https://www.icloud.com/shortcuts/', leave: 'https://www.icloud.com/shortcuts/' },
+    signals: state === 'gym' ? { arrive: at.since, leave: lastLeave, going: now - 33 * MIN } : state === 'done' ? { arrive: at.since, leave: at.until, going: at.since - 30 * MIN }
+      : { arrive: lastLeave - 85 * MIN, leave: lastLeave, going: null },
   };
 }
