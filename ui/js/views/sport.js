@@ -7,12 +7,15 @@ import { doodle, play } from '../doodles.js';
 import { WaveRing } from '../wave.js';
 import { run, snack, dialog, hm, tsHm, dateLabel, WEEKDAYS, WEEKDAYS_FULL } from '../ui.js';
 import { tr, dec } from '../i18n.js';
+import { progressTab, yearDialog } from './sport-progress.js';
 
 const MIN = 60000;
 const STEP_LEN = { min: 15, max: 240, step: 15 };
 const STEP_GOAL = { min: 1, max: 7, step: 1 };
 const STEP_LEAD = { min: 5, max: 120, step: 5 };
 const STEP_REPEAT = { min: 5, max: 60, step: 5 };
+/** How hard a workout was, on the 0–10 scale of the session-RPE method: load = minutes × this. */
+const EFFORTS = [[2, tr('sport_easy')], [4, tr('sport_normal')], [7, tr('sport_hard')], [10, tr('sport_all_out')]];
 
 /** What told the PC: one of the iPhone shortcuts, or a button. */
 const viaName = (via) => (via === 'hand' ? tr('sport_by_hand') : tr('sport_iphone_shortcut'));
@@ -30,9 +33,16 @@ function signalText(l, tz) {
   return { arrive: () => tr('sport_arrived_at', { time }), leave: () => tr('sport_left_at', { time }), going: () => tr('sport_set_off_at', { time }), test: () => tr('sport_test_at', { time }) }[l.kind]?.() || time;
 }
 
+/** Today's workout against your usual one on this weekday; under 5 minutes apart is the same. */
+function compared(min, usual, day) {
+  if (Math.abs(min - usual) < 5) return tr('sport_as_long_as_your_usual', { day });
+  return min > usual ? tr('sport_min_longer_than_your_usual', { min: min - usual, day }) : tr('sport_min_shorter_than_your_usual', { min: usual - min, day });
+}
+
 export function mountSport(root, ctx) {
   let cfg = null;
   let st = null;
+  let pr = null; // the year for Progress, read when that tab opens
   let tz = 0;
   let tab = null;
   try { tab = localStorage.getItem('sport-tab'); } catch { /* storage may be unavailable */ }
@@ -61,7 +71,7 @@ export function mountSport(root, ctx) {
       case 'going': return h({ kind: 'idle', label: tr('sport_on_the_way'), big: mmss(now - st.since), title: tr('sport_on_the_way_place', { place }), sub: tr('sport_reminders_wait_for_30_minutes'), acts: [['here', 'pin', tr('sport_im_there'), 'tonal lg'], ['skip', '', tr('sport_skip_today'), 'text lg']] });
       case 'late': return h({ kind: 'late', label: tr('sport_late_by'), big: `+${mmss(now - st.starts)}`, title: tr('sport_place_started_at', { place, time: at }), sub: tr('sport_no_arrival_yet_still_going'), acts: [['going', 'run', tr('sport_on_my_way'), 'filled xl'], ['skip', '', tr('sport_skip_today'), 'text lg']] });
       case 'gym': return h({ kind: 'segment', ring: true, frac: (now - st.since) / (s.minutes * MIN), label: tr('sport_at_the_gym'), big: mmss(now - st.since), title: tr('sport_place_since', { place, time: tsHm(st.since, tz) }), sub: st.last_signal?.via === 'hand' ? tr('sport_you_checked_in_by_hand') : tr('sport_the_iphone_said_you_arrived'), acts: [['done', 'check', tr('sport_im_done'), 'tonal lg']] });
-      case 'done': return h({ kind: 'done', art: 'workout', title: tr('sport_workout_done', { time: dur(st.until - st.since) }), sub: tr('sport_from_to_of_this_week', { from: tsHm(st.since, tz), to: tsHm(st.until, tz), done: st.done_week, goal: s.goal }), acts: [] });
+      case 'done': return h({ kind: 'done', art: 'workout', title: tr('sport_workout_done', { time: dur(st.until - st.since) }), sub: `${tr('sport_from_to_of_this_week', { from: tsHm(st.since, tz), to: tsHm(st.until, tz), done: st.done_week, goal: s.goal })}<br>${compared(Math.round((st.until - st.since) / MIN), st.usual_min, WEEKDAYS_FULL[st.today])}`, effort: true, acts: [] });
       case 'skipped': return h({ kind: 'idle', art: 'rest', title: tr('sport_skipped_today'), sub: st.note ? tr('sport_reason', { note: esc(st.note) }) : '', acts: [['undo', '', tr('sport_undo'), 'text lg']] });
       default: return h({ kind: 'idle', art: 'rest', title: tr('sport_rest_day'), sub: st.next != null ? tr('sport_next_workout', { day: WEEKDAYS_FULL[st.next], time: at }) : '', acts: [] });
     }
@@ -73,6 +83,8 @@ export function mountSport(root, ctx) {
       <div class="dial"><svg id="sport-ring" aria-hidden="true"></svg>
         ${h.art ? `<div class="art">${doodle(h.art, 220)}</div>` : `<div class="center"><div class="state">${h.label}</div><div class="big tnum" id="sport-big"></div></div>`}</div>
       <div class="phase-title"><h2>${h.title}</h2>${h.sub ? `<p>${h.sub}</p>` : ''}</div>
+      ${h.effort ? `<div class="sport-effort" role="group" aria-labelledby="effort-q"><div id="effort-q">${tr('sport_how_hard_was_it')}</div>
+        <div class="chips">${EFFORTS.map(([v, l]) => `<button class="chip interactive" data-effort="${v}" aria-pressed="${st.effort === v}">${l}</button>`).join('')}</div></div>` : ''}
       <div class="controls">${h.acts.map(([act, ic, label, cls]) => `<button class="btn ${cls} interactive" data-act="${act}">${ic ? icon(ic) : ''}${label}</button>`).join('')}</div>
     </section>`;
   }
@@ -198,7 +210,7 @@ export function mountSport(root, ctx) {
     const el = document.activeElement;
     if (!el || !box.contains(el)) return null;
     if (el.dataset.step) return `[data-step="${el.dataset.step}"][data-d="${el.dataset.d}"]`;
-    for (const k of ['sw', 'day', 'tab', 'act']) if (el.dataset[k]) return `[data-${k}="${el.dataset[k]}"]`;
+    for (const k of ['sw', 'day', 'tab', 'act', 'effort']) if (el.dataset[k]) return `[data-${k}="${el.dataset[k]}"]`;
     return el.id ? `#${el.id}` : null;
   }
 
@@ -214,12 +226,14 @@ export function mountSport(root, ctx) {
     rendering = true;
     box.innerHTML = `
       <div class="plan-tabs"><div class="segmented" role="tablist">
-        ${[['today', tr('main_today')], ['settings', tr('main_settings')]].map(([id, l]) =>
+        ${[['today', tr('main_today')], ['progress', tr('sport_progress')], ['settings', tr('main_settings')]].map(([id, l]) =>
           `<button class="interactive" data-tab="${id}" role="tab" aria-selected="${shown === id}" aria-pressed="${shown === id}">${CHECK}${l}</button>`).join('')}
       </div></div>
-      ${shown === 'today' ? todayTab(now) : `<div class="readable">${settingsTab()}</div>`}`;
+      ${shown === 'today' ? todayTab(now) : shown === 'progress' ? progressTab(pr, { goal: cfg.sport.goal, done: st.done_week, left: 6 - st.today + (['done', 'skipped'].includes(st.state) ? 0 : 1) }) : `<div class="readable">${settingsTab()}</div>`}`;
     rendering = false;
     if (key) box.querySelector(key)?.focus({ preventScroll: true });
+    // On a narrow window the calendar scrolls: start at today, its right end.
+    box.querySelector('.scroll-x')?.scrollTo(9999, 0);
     if (shown === 'today') {
       const art = box.querySelector('.sport-hero .art');
       if (art) play(art);
@@ -293,10 +307,18 @@ export function mountSport(root, ctx) {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.tab) {
+      if (b.dataset.tab === 'progress') pr = await call('sport_progress');
       tab = b.dataset.tab;
       try { localStorage.setItem('sport-tab', tab); } catch { /* storage may be unavailable */ }
       render();
       if (b.dataset.to) box.querySelector('#sport-setup')?.scrollIntoView({ block: 'start' });
+    } else if (b.dataset.year != null) yearDialog(pr);
+    else if (b.dataset.effort) {
+      // Only the chips change: a full render would draw the trophy again.
+      const value = Number(b.dataset.effort);
+      if (!await run(() => call('sport_act', { act: 'effort', value }).then(() => true), b)) return;
+      st.effort = value;
+      box.querySelectorAll('[data-effort]').forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
     } else if (b.dataset.act === 'skip') skipDialog();
     else if (b.dataset.act) {
       await run(() => call('sport_act', { act: b.dataset.act }), b);
@@ -334,6 +356,7 @@ export function mountSport(root, ctx) {
 
   async function refresh() {
     st = await call('sport_state');
+    if (tab === 'progress') pr = await call('sport_progress');
     render();
   }
   async function reload() {

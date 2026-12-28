@@ -177,6 +177,10 @@
     .row.center { justify-content: center; margin-top: 16px; }
     .hero.compact .btn.tonal { background: color-mix(in srgb, var(--fg) 14%, transparent); color: var(--fg); }
     .hero.compact .btn.text { color: var(--fg); }
+    .effort { margin-top: 16px; font-size: 14px; font-weight: 600; text-align: center; }
+    .effort .row { display: grid; grid-template-columns: 1fr 1fr; width: 260px; margin: 10px auto 0; }
+    .effort .chip { min-height: 44px; border-color: color-mix(in srgb, var(--fg) 40%, transparent); color: var(--fg); }
+    .effort .chip.on { background: var(--fg); color: var(--bg); }
     .wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
     .wd { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0 12px; border-radius: 16px; font-size: 12px; font-weight: 600; color: var(--muted); }
     .wd svg, .wd i { width: 20px; height: 20px; display: block; }

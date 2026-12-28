@@ -44,7 +44,7 @@ export function demoSport(lang, now, state = 'gym') {
   const lastLeave = new Date(now - lastDay * DAY).setHours(20, 5, 0, 0);
   return {
     state, ...at, version: state, place: L('Спортзал', 'Gym'), time: hhmm(start), remind: hhmm(start - 30 * MIN), minutes: 90, lead_min: 30, repeat_min: 10, goal: 3,
-    done_week: week.filter((d) => d === 'done').length, streak_weeks: 5, week, today: dow, via: 'iphone', note: state === 'skipped' ? L('Простыл', 'Caught a cold') : '',
+    done_week: week.filter((d) => d === 'done').length, streak_weeks: 5, week, today: dow, via: 'iphone', effort: null, note: state === 'skipped' ? L('Простыл', 'Caught a cold') : '',
     next: now + nextDay * DAY, shortcuts: { arrive: 'https://www.icloud.com/shortcuts/', leave: 'https://www.icloud.com/shortcuts/' },
     signals: state === 'gym' ? { arrive: at.since, leave: lastLeave, going: now - 33 * MIN } : state === 'done' ? { arrive: at.since, leave: at.until, going: at.since - 30 * MIN }
       : { arrive: lastLeave - 85 * MIN, leave: lastLeave, going: null },

@@ -687,12 +687,16 @@ function sportHero(sp, now) {
     case 'going': return h({ cls: '', label: tr('sport_on_the_way'), time: mmss(now - sp.since), title: tr('sport_on_the_way_place', { place }), sub: tr('sport_reminders_wait_for_30_minutes'), acts: [['here', 'pin', tr('sport_im_there'), 'tonal'], ['skip', '', tr('sport_skip_today'), 'text']] });
     case 'late': return h({ cls: 'late', label: tr('sport_late_by'), time: `+${mmss(now - sp.starts)}`, title: tr('sport_place_started_at', { place, time: sp.time }), sub: tr('sport_no_arrival_yet_still_going'), acts: [['going', 'run', tr('sport_on_my_way'), ''], ['skip', '', tr('sport_skip_today'), 'text']] });
     case 'gym': return h({ cls: 'rest', ring: (now - sp.since) / (sp.minutes * MIN), label: tr('sport_at_the_gym'), time: mmss(now - sp.since), title: tr('sport_place_since', { place, time: clockAt(sp.since) }), sub: sp.via === 'hand' ? tr('sport_you_checked_in_by_hand') : tr('sport_the_iphone_said_you_arrived'), acts: [['done', 'check', tr('sport_im_done'), 'tonal']] });
-    case 'done': return h({ cls: 'done', label: tr('sport_done'), time: '✓', title: tr('sport_workout_done', { time: dur(sp.until - sp.since) }), sub: tr('sport_from_to_of_this_week', { from: clockAt(sp.since), to: clockAt(sp.until), done: sp.done_week, goal: sp.goal }), acts: [] });
+    case 'done': return h({ cls: 'done', label: tr('sport_done'), time: '✓', title: tr('sport_workout_done', { time: dur(sp.until - sp.since) }), sub: tr('sport_from_to_of_this_week', { from: clockAt(sp.since), to: clockAt(sp.until), done: sp.done_week, goal: sp.goal }), effort: true, acts: [] });
     case 'skipped': return h({ cls: '', label: tr('sport_skipped'), time: '–', title: tr('sport_skipped_today'), sub: sp.note ? tr('sport_reason', { note: esc(sp.note) }) : '', acts: [['undo', '', tr('sport_undo'), 'text']] });
     case 'planned': return h({ cls: '', label: tr('main_today'), time: sp.time, title: tr('sport_place_today_at', { place, time: sp.time }), sub: tr('sport_a_reminder_comes_at', { time: sp.remind }), acts: [['skip', '', tr('sport_skip_today'), 'text']] });
     default: return h({ cls: '', label: tr('sport_rest_day'), time: '–', title: tr('sport_rest_day'), sub: sp.next ? tr('sport_next_workout', { day: new Date(sp.next).toLocaleDateString(LOCALE, { weekday: 'long' }), time: sp.time }) : '', acts: [] });
   }
 }
+
+/** One tap after a workout; the PC works out the week's load from it (minutes × this number). */
+const effortChips = (chosen) => `<div class="effort" role="group" aria-labelledby="effort-q"><div id="effort-q">${tr('sport_how_hard_was_it')}</div><div class="row center">${
+  [[2, tr('sport_easy')], [4, tr('sport_normal')], [7, tr('sport_hard')], [10, tr('sport_all_out')]].map(([v, l]) => `<button class="chip${chosen === v ? ' on' : ''}" aria-pressed="${chosen === v}" data-sport="effort" data-value="${v}">${l}</button>`).join('')}</div></div>`;
 
 function renderSport(s) {
   const page = shell.pages.sport;
@@ -715,7 +719,7 @@ function renderSport(s) {
     page.innerHTML = `<h1>${tr('main_sport')}</h1>
       <div class="hero compact ${h.cls}" id="sport-hero"><div class="dial" id="sdial"><canvas></canvas><div class="face"><div class="state"></div><div class="time"></div></div></div>
         <div class="title">${h.title}</div>${h.sub ? `<div class="sub">${h.sub}</div>` : ''}
-        ${h.acts.length ? `<div class="row center">${h.acts.map(([act, ic, label, cls]) => `<button class="btn ${cls}" data-sport="${act}">${ic ? icon(ic) : ''}${label}</button>`).join('')}</div>` : ''}</div>
+        ${h.acts.length ? `<div class="row center">${h.acts.map(([act, ic, label, cls]) => `<button class="btn ${cls}" data-sport="${act}">${ic ? icon(ic) : ''}${label}</button>`).join('')}</div>` : ''}${h.effort ? effortChips(sp.effort) : ''}</div>
       <h2>${tr('sport_this_week')}</h2>
       <div class="card"><div class="wk">${week}</div>
         <div class="week-foot"><span>${tr('sport_workouts_of', { done: sp.done_week, goal: sp.goal })}</span><span class="streak">${icon('fire')}${tr('sport_weeks_in_a_row', { n: sp.streak_weeks })}</span></div></div>
@@ -725,8 +729,10 @@ function renderSport(s) {
       <p class="muted hint">${tr('pwa_sport_the_setup_code_is_on_the_pc')} ${tr('sport_ios_27_in_each_shortcut', { place: esc(sp.place) })} ${tr('sport_ios_17_26_automation_arrive', { place: esc(sp.place) })} ${tr('sport_run_each_one_once_by_hand')}</p>`;
     shell.sportDial = new Dial(page.querySelector('#sdial'));
     page.querySelectorAll('[data-sport]').forEach((b) => { b.onclick = async () => {
+      const value = b.dataset.value ? Number(b.dataset.value) : undefined;
       try {
-        await post(s.link.up, await seal(unb64(s.link.key), { t: 'sport', act: b.dataset.sport, at: Date.now() }));
+        await post(s.link.up, await seal(unb64(s.link.key), { t: 'sport', act: b.dataset.sport, value, at: Date.now() }));
+        if (value) page.querySelectorAll('[data-value]').forEach((c) => { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', String(c === b)); });
         toast(tr('pwa_sport_sent_to_the_pc'));
       } catch (e) { toast(tr('pwa_couldnt_send', { error: e.message })); }
     }; });

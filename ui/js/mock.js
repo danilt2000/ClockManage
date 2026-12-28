@@ -92,17 +92,72 @@ function sportState() {
     done: { since: t0 - 107 * MIN, until: t0 - 24 * MIN } }[sport] || {});
   const week = ['done', null, 'planned', null, 'planned', null, null];
   if (sport !== 'rest') week[2] = { done: 'done', skipped: 'skipped' }[sport] || 'today';
-  const now = sport === 'done' ? [{ date: '2026-09-30', from: t.since, to: t.until, via: 'iphone' }] : sport === 'skipped' ? [{ date: '2026-09-30', skipped: true, note: sportNote }] : [];
+  const now = sport === 'done' ? [{ date: '2026-09-30', from: t.since, to: t.until, via: 'iphone', effort: t.effort }] : sport === 'skipped' ? [{ date: '2026-09-30', skipped: true, note: sportNote }] : [];
   const last = sportSignal || (sport === 'gym' ? { kind: 'arrive', at: t.since, via: 'iphone' } : sport === 'done' ? { kind: 'leave', at: t.until, via: 'iphone' }
     : { kind: 'leave', at: iso('2026-09-28T20:05:00+03:00'), via: 'iphone' });
   return {
-    state: sport, ...t, note: sport === 'skipped' ? sportNote : '', next: 2, today: sport === 'rest' ? 1 : 2, week,
+    state: sport, ...t, usual_min: SPORT_USUAL, note: sport === 'skipped' ? sportNote : '', next: 2, today: sport === 'rest' ? 1 : 2, week,
     done_week: 1 + (sport === 'done' ? 1 : 0) + sportLogged.length, streak_weeks: 5, paired: !!cfg.iphone.link, last_signal: last, setup: { qr: MOCK_QR, code: 'Q7KM-4XPT-9DRA-2LWE-H6NS' },
     visits: [...now, ...sportLogged,
-      { date: '2026-09-28', from: iso('2026-09-28T18:40:00+03:00'), to: iso('2026-09-28T20:05:00+03:00'), via: 'iphone' },
+      { date: '2026-09-28', from: iso('2026-09-28T18:40:00+03:00'), to: iso('2026-09-28T20:05:00+03:00'), via: 'iphone', effort: 7 },
+      { date: '2026-09-26', from: iso('2026-09-26T11:05:00+03:00'), to: iso('2026-09-26T12:15:00+03:00'), via: 'iphone' },
       { date: '2026-09-25', name: L('Пробежка', 'Run'), from: iso('2026-09-25T07:10:00+03:00'), to: iso('2026-09-25T07:52:00+03:00'), via: 'hand' },
       { date: '2026-09-23', skipped: true, note: L('Простыл', 'Caught a cold') },
       { date: '2026-09-21', from: iso('2026-09-21T18:35:00+03:00'), to: iso('2026-09-21T19:58:00+03:00'), via: 'iphone' }],
+  };
+}
+// Sport → Progress: a made-up year of workouts, the same on every load. The gym on Mon, Wed and
+// Fri, some Saturday runs, two holidays; the visits above are its last two weeks. Days and weeks
+// count back from Wednesday 2026-09-30.
+const sportDate = (back) => new Date(Date.UTC(2026, 8, 30 - back)).toISOString().slice(0, 10);
+const weeksBack = (date) => Math.ceil(((Date.UTC(2026, 8, 30) - Date.parse(date)) / 86400000 - 2) / 7);
+const sportYear = [];
+{
+  const fewer = { 47: 2, 43: 2, 40: 0, 39: 0, 29: 2, 24: 2, 17: 2, 11: 1, 10: 0, 9: 2, 6: 2 };
+  const runs = [51, 46, 37, 35, 33, 31, 27, 26, 21, 19, 18, 14, 12, 8, 3];
+  let seed = 2141;
+  const rnd = (n) => { seed = (seed * 16807) % 2147483647; return seed % n; };
+  for (let back = 364; back > 9; back--) {
+    const date = sportDate(back);
+    const week = weeksBack(date);
+    const day = (new Date(date).getUTCDay() + 6) % 7;
+    const gym = [0, 2, 4].indexOf(day);
+    if (gym >= 0 && gym < (fewer[week] ?? 3)) sportYear.push({ date, day, min: [74, 58, 66][gym] + rnd(32), effort: [2, 4, 4, 4, 7][rnd(5)], late: rnd(24) - 15 });
+    else if (day === 5 && runs.includes(week)) sportYear.push({ date, day, min: 24 + rnd(34), effort: 4 });
+  }
+}
+const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
+/** How long a Wednesday usually takes: the middle one of the last eight. */
+const SPORT_USUAL = median(sportYear.filter((w) => w.day === 2).slice(-8).map((w) => w.min));
+
+/** What the real app would work out in core/src/sport.rs from the day files. */
+function sportProgress() {
+  // A workout nobody rated counts as Normal.
+  const listed = sportState().visits.filter((v) => !v.skipped).reverse().map((v) => ({ date: v.date, day: (new Date(v.date).getUTCDay() + 6) % 7, min: Math.round((v.to - v.from) / MIN), effort: v.effort || 4 }));
+  const all = [...sportYear, ...listed];
+  const total = (list) => ({ n: list.length, min: list.reduce((a, w) => a + w.min, 0), load: list.reduce((a, w) => a + w.min * w.effort, 0) });
+  const by = (keys, of) => keys.map((key) => ({ key, ...total(all.filter((w) => of(w) === key)) }));
+  const most = (list, of) => list.reduce((a, x) => (of(x) > of(a) ? x : a));
+  // The longest run of items in a row that pass `ok`.
+  const run = (list, ok) => {
+    let best = { n: 0 };
+    let from = 0;
+    list.forEach((x, i) => {
+      if (!ok(x)) from = i + 1;
+      else if (i - from + 1 > best.n) best = { n: i - from + 1, from: list[from], to: x };
+    });
+    return best;
+  };
+  const weeks = by(Array.from({ length: 53 }, (_, i) => 52 - i), (w) => weeksBack(w.date)).map((w) => ({ ...w, from: sportDate(w.key * 7 + 2) }));
+  const months = by([...new Set(all.map((w) => w.date.slice(0, 7)))], (w) => w.date.slice(0, 7)).map((m) => ({ ...m, month: m.key }));
+  const streak = run(weeks, (w) => w.n >= cfg.sport.goal);
+  const onTime = run(all.filter((w) => w.late != null), (w) => w.late <= 0);
+  const longest = most(all, (w) => w.min);
+  const usual = median(weeks.slice(-7, -1).map((w) => w.load));
+  return {
+    from: sportDate(364), to: sportDate(sport === 'rest' ? 1 : 0), days: by([...new Set(all.map((w) => w.date))], (w) => w.date).map((d) => ({ date: d.key, min: d.min })),
+    weeks, months, usual_load: [usual * 0.8, usual * 1.2], ...total(all), weekday: most(by([0, 1, 2, 3, 4, 5, 6], (w) => w.day), (d) => d.n).key,
+    longest, streak: { n: streak.n, from: streak.from?.from, to: streak.to?.from }, on_time: { n: onTime.n, from: onTime.from?.date, to: onTime.to?.date }, best_month: most(months, (m) => m.n),
   };
 }
 let segAccess = false;
@@ -280,11 +335,13 @@ export async function invoke(cmd, args) {
     case 'iphone_pair': iphonePairing = { code: 'K7QM-4XPT', url: `${cfg.iphone.pwa_url}?pair=K7QM4XPT`, qr: MOCK_QR, until: Date.now() + 10 * MIN }; cfg.iphone.link = { key: '', up: '', down: '' }; return iphonePairing;
     case 'iphone_unpair': iphonePairing = null; cfg.iphone.link = null; return null;
     case 'sport_state': return sportState();
+    case 'sport_progress': return sportProgress();
     case 'sport_act': {
       const now = Date.now();
       if (args.act === 'going') { sport = 'going'; sportAt = { since: now }; }
       else if (args.act === 'here') { sport = 'gym'; sportAt = { since: now }; sportSignal = { kind: 'arrive', at: now, via: 'hand' }; }
       else if (args.act === 'done') { sportAt = { since: sportState().since ?? now - 60 * MIN, until: now }; sport = 'done'; }
+      else if (args.act === 'effort') { const { since, until } = sportState(); sportAt = { since, until, effort: args.value }; }
       else if (args.act === 'skip') { sport = 'skipped'; sportAt = {}; sportNote = args.note || ''; }
       else { sport = 'planned'; sportAt = {}; }
       return null;
